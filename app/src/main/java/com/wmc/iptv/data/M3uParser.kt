@@ -3,7 +3,7 @@ package com.wmc.iptv.data
 import com.wmc.iptv.model.Channel
 
 object M3uParser {
-    private val attr = Regex("([\\\\w-]+)=\\\"([^\\\"]*)\\\"")
+    private val attr = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
 
     fun parse(text: String, source: String): List<Channel> {
         val result = mutableListOf<Channel>()
@@ -11,7 +11,7 @@ object M3uParser {
         var group = "其他"
         var logo: String? = null
         text.lineSequence().forEach { raw ->
-            val line = raw.trim().removePrefix("\\uFEFF")
+            val line = raw.trim().removePrefix("\uFEFF")
             if (line.startsWith("#EXTINF", true)) {
                 val attrs = attr.findAll(line).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
                 group = attrs["group-title"]?.ifBlank { null } ?: "其他"
