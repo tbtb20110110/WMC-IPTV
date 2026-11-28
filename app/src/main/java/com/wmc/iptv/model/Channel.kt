@@ -9,5 +9,7 @@ data class Channel(
     val source: String,
     val tvgId: String? = null,
     val tvgName: String? = null,
-    val number: String? = null
+    val number: String? = null,
+    val urls: List<String> = listOf(url),
+    val headers: Map<String, String> = emptyMap()
 )
