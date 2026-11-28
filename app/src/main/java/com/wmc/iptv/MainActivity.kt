@@ -3,7 +3,6 @@ package com.wmc.iptv
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.ArrayAdapter
@@ -16,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.wmc.iptv.data.ChannelRepository
+import com.wmc.iptv.data.EpgRepository
 import com.wmc.iptv.model.Channel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,7 @@ class MainActivity : Activity() {
             playerView.player = exo
             exo.addListener(object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    status.text = "线路播放失败，尝试选择备用频道线路或稍后刷新"
+                    status.text = "线路播放失败，请尝试其他频道或稍后刷新"
                 }
             })
         }
@@ -71,19 +71,18 @@ class MainActivity : Activity() {
         }
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_activated_1, mutableListOf())
         list = ListView(this).apply {
-            this.adapter = this@MainActivity.adapter
+            adapter = this@MainActivity.adapter
             choiceMode = ListView.CHOICE_MODE_SINGLE
             setBackgroundColor(Color.rgb(12, 38, 68))
             setSelector(android.R.color.darker_gray)
             setOnItemClickListener { _, _, position, _ -> play(position) }
         }
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val refresh = Button(this).apply {
+        controls.addView(Button(this).apply {
             text = "刷新频道"
             isFocusable = true
             setOnClickListener { refresh() }
-        }
-        controls.addView(refresh)
+        })
         left.addView(header)
         left.addView(status)
         left.addView(list, LinearLayout.LayoutParams(420, 0, 1f))
@@ -101,13 +100,15 @@ class MainActivity : Activity() {
     private fun refresh() {
         status.text = "正在下载并整理公开频道源…"
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { runCatching { ChannelRepository.load() }.getOrDefault(emptyList()) }
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { ChannelRepository.load() }.getOrDefault(emptyList())
+            }
             channels.clear()
             channels.addAll(loaded)
             adapter.clear()
-            adapter.addAll(loaded.map { "【${it.group}】  ${it.name}" })
+            adapter.addAll(loaded.map { "【" + it.group + "】  " + it.name })
             adapter.notifyDataSetChanged()
-            status.text = if (loaded.isEmpty()) "暂未取得频道。请检查网络后刷新。" else "已载入 ${loaded.size} 个频道"
+            status.text = if (loaded.isEmpty()) "暂未取得频道。请检查网络后刷新。" else "已载入 " + loaded.size + " 个频道"
             if (loaded.isNotEmpty() && selected < 0) {
                 list.requestFocus()
                 list.setSelection(0)
@@ -118,18 +119,24 @@ class MainActivity : Activity() {
     private fun play(position: Int) {
         val channel = channels.getOrNull(position) ?: return
         selected = position
-        status.text = "正在播放：${channel.name}"
+        status.text = "正在播放：" + channel.name + "  ·  正在查询节目单…"
         player?.setMediaItem(MediaItem.fromUri(channel.url))
         player?.prepare()
         player?.playWhenReady = true
+        scope.launch {
+            val programme = EpgRepository.currentProgramme(channel.name)
+            if (selected == position && !programme.isNullOrBlank()) {
+                status.text = "正在播放：" + channel.name + "  |  当前节目：" + programme
+            } else if (selected == position) {
+                status.text = "正在播放：" + channel.name + "  |  暂无节目单"
+            }
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (player?.isPlaying == true) {
-                player?.pause()
-                return true
-            }
+        if (keyCode == KeyEvent.KEYCODE_BACK && player?.isPlaying == true) {
+            player?.pause()
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
