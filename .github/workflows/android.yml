@@ -21,14 +21,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Build debug and release APKs
-        run: gradle assembleDebug assembleRelease
+      - name: Build both Android applications
+        run: gradle :app:assembleDebug :app:assembleRelease :server:assembleDebug :server:assembleRelease
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: WMC-IPTV-APK
+          name: WMC-IPTV-and-Server-APKs
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
+            server/build/outputs/apk/debug/*.apk
+            server/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
