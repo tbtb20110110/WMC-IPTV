@@ -7,24 +7,28 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object ChannelRepository {
-    private val sources = listOf(
+    val defaultSources = listOf(
         "https://raw.githubusercontent.com/cs3306/IPTV-Sources/main/data/output/iptv_collection.m3u",
         "https://raw.githubusercontent.com/BurningC4/Chinese-IPTV/master/TV-IPV4.m3u"
     )
 
-    suspend fun load(): List<Channel> = withContext(Dispatchers.IO) {
+    suspend fun load(sourceUrls: List<String> = defaultSources): List<Channel> = withContext(Dispatchers.IO) {
         val all = mutableListOf<Channel>()
-        sources.forEach { address ->
+        sourceUrls.filter { it.startsWith("http://") || it.startsWith("https://") }.forEach { address ->
             runCatching {
                 val connection = (URL(address).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000
-                    readTimeout = 20000
-                    setRequestProperty("User-Agent", "WMC-IPTV/0.1 AndroidTV")
+                    readTimeout = 25000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "WMC-IPTV/0.2 AndroidTV")
                 }
                 try {
+                    if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
                     val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     all += M3uParser.parse(body, address)
-                } finally { connection.disconnect() }
+                } finally {
+                    connection.disconnect()
+                }
             }
         }
         all.distinctBy { it.url }.filter { isChinaChannel(it) }
