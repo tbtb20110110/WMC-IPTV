@@ -10,6 +10,7 @@ android {
     defaultConfig {
         applicationId = "com.wmc.iptv"
         minSdk = 26
+        // Keep API 28 target for the legacy Android 9 TV firmware.
         targetSdk = 28
         versionCode = 1
         versionName = "0.1.0"
@@ -24,6 +25,11 @@ android {
         debug { applicationIdSuffix = ".debug" }
     }
 
+    lint {
+        // Sideloaded TV APK; Google Play target policy does not apply.
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -35,6 +41,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
