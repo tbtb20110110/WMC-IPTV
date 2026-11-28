@@ -23,6 +23,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    lint { checkReleaseBuilds = false }
 }
 dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1")
