@@ -8,7 +8,7 @@
         android:allowBackup="true"
         android:label="WMC IPTV"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
