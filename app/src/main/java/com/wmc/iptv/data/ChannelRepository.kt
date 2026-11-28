@@ -25,7 +25,7 @@ object ChannelRepository {
                 try {
                     if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
                     val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    all += M3uParser.parse(body, address)
+                    all += M3uParser.parseAny(body, address)
                 } finally {
                     connection.disconnect()
                 }
