@@ -145,7 +145,7 @@ class IptvHttpServer(private val context: Context, port: Int) : NanoHTTPD("0.0.0
             404 -> Response.Status.NOT_FOUND
             416 -> Response.Status.BAD_REQUEST
             in 200..299 -> Response.Status.OK
-            else -> Response.Status.BAD_GATEWAY
+            else -> Response.Status.INTERNAL_ERROR
         }
         val response = newChunkedResponse(status, conn.contentType ?: "application/octet-stream", stream)
         conn.getHeaderField("Content-Range")?.let { response.addHeader("Content-Range", it) }
@@ -161,5 +161,6 @@ class IptvHttpServer(private val context: Context, port: Int) : NanoHTTPD("0.0.0
     }.getOrDefault("127.0.0.1")
 
     private fun json(value: JSONObject) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", value.toString())
+    private fun json(value: JSONArray) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", value.toString())
     private fun text(value: String, mime: String) = newFixedLengthResponse(Response.Status.OK, mime, value)
 }
