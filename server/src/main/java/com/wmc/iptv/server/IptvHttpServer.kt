@@ -143,7 +143,7 @@ class IptvHttpServer(private val context: Context, port: Int) : NanoHTTPD("0.0.0
         val status = when (code) {
             206 -> Response.Status.PARTIAL_CONTENT
             404 -> Response.Status.NOT_FOUND
-            416 -> Response.Status.RANGE_NOT satisfiable
+            416 -> Response.Status.BAD_REQUEST
             in 200..299 -> Response.Status.OK
             else -> Response.Status.BAD_GATEWAY
         }
