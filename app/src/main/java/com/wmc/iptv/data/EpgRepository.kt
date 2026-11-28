@@ -9,7 +9,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.TimeZone
 
 data class Programme(
     val channelId: String,
@@ -25,40 +24,42 @@ private data class EpgData(
 )
 
 object EpgRepository {
-    private val epgUrls = listOf(
+    private val defaultUrls = listOf(
         "https://live.fanmingming.cn/e.xml",
         "https://raw.githubusercontent.com/fanmingming/live/main/e.xml"
     )
-
+    @Volatile private var epgUrls: List<String> = defaultUrls
     @Volatile private var cached: EpgData? = null
 
-    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+    fun configure(urls: List<String>) {
+        epgUrls = urls.map { it.trim() }.filter { it.startsWith("http://") || it.startsWith("https://") }
         cached = null
-        runCatching { loadData() }.isSuccess
+    }
+
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { loadData().also { cached = it } }.isSuccess
     }
 
     suspend fun programmes(channel: Channel): List<Programme> = withContext(Dispatchers.IO) {
         runCatching {
             val data = cached ?: loadData().also { cached = it }
-            val keys = buildSet {
-                add(normalize(channel.tvgId.orEmpty()))
-                add(normalize(channel.tvgName.orEmpty()))
-                add(normalize(channel.name))
-            }.filter { it.isNotBlank() }
+            val keys = listOf(channel.tvgId.orEmpty(), channel.tvgName.orEmpty(), channel.name)
+                .map { normalize(it) }.filter { it.isNotBlank() }.toSet()
             val channelIds = data.aliases.filter { (id, names) ->
-                keys.any { key -> normalize(id) == key || names.any { normalize(it) == key } }
+                keys.any { key ->
+                    normalize(id) == key || names.any { normalize(it) == key }
+                }
             }.keys.toMutableSet()
-            if (channel.tvgId.isNullOrBlank().not()) channelIds += channel.tvgId!!
+            if (!channel.tvgId.isNullOrBlank()) channelIds += channel.tvgId
             if (channelIds.isEmpty()) {
                 data.aliases.forEach { (id, names) ->
                     if (keys.any { key -> key.length >= 4 && names.any {
                         val alias = normalize(it)
-                        alias.contains(key) || key.contains(alias)
+                        alias.length >= 4 && (alias.contains(key) || key.contains(alias))
                     } }) channelIds += id
                 }
             }
-            data.programmes.filter { it.channelId in channelIds }
-                .sortedBy { it.startTime }
+            data.programmes.filter { it.channelId in channelIds }.sortedBy { it.startTime }
         }.getOrDefault(emptyList())
     }
 
@@ -67,7 +68,6 @@ object EpgRepository {
         return programmes(channel).firstOrNull { it.startTime <= now && it.endTime > now }
     }
 
-    // Compatibility helper for the original first build.
     suspend fun currentProgramme(channelName: String): String? {
         val now = System.currentTimeMillis()
         return withContext(Dispatchers.IO) {
@@ -127,7 +127,6 @@ object EpgRepository {
         var stop = 0L
         var inChannel = false
         var inProgramme = false
-
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
@@ -170,14 +169,11 @@ object EpgRepository {
     }
 
     private fun parseTime(value: String): Long = runCatching {
-        val format = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply {
-            isLenient = false
-        }
-        format.parse(value.trim())?.time ?: 0L
+        SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { isLenient = false }
+            .parse(value.trim())?.time ?: 0L
     }.getOrDefault(0L)
 
-    private fun normalize(value: String): String =
-        value.lowercase(Locale.ROOT)
-            .replace("高清", "")
-            .replace(Regex("[^a-z0-9一-龥]"), "")
+    private fun normalize(value: String): String = value.lowercase(Locale.ROOT)
+        .replace("高清", "")
+        .replace(Regex("[^a-z0-9一-龥]"), "")
 }
